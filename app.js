@@ -44,27 +44,119 @@ function cambiarTab(tab) {
   document.getElementById('tab-gestion').className = tab === 'gestion' ? 'tab-btn activo' : 'tab-btn';
   if (tab === 'gestion') cargarFormularioGestion();
 }
-function calcularMontoOp() {
+function calcularDetallesOp(autocompletarGastos = false) {
   const tipo = document.getElementById('op-tipo').value;
   const rubro = document.getElementById('op-rubro').value;
+  const moneda = document.getElementById('op-moneda').value;
   const cant = parseFloat(document.getElementById('op-cantidad').value) || 0;
   const precio = parseFloat(document.getElementById('op-precio').value) || 0;
-  const com = (parseFloat(document.getElementById('op-comision').value) || 0) / 100;
 
-  if (tipo === 'RENTA') return cant;
+  if (tipo === 'RENTA') {
+    return { bruto: cant, gastosARS: 0, gastosUSD: 0, totalARS: moneda === 'ARS' ? cant : 0, totalUSD: moneda === 'USD' ? cant : 0 };
+  }
 
   const factor = (rubro === 'Obligaciones Negociables' || rubro === 'Letras y Bonos') ? 0.01 : 1;
   const bruto = cant * precio * factor;
-  return tipo === 'COMPRA' ? bruto * (1 + com) : bruto * (1 - com);
+
+  if (autocompletarGastos && bruto > 0) {
+    if (moneda === 'ARS') {
+      document.getElementById('op-gastos-ars').value = (bruto * 0.0021).toFixed(2);
+      document.getElementById('op-gastos-usd').value = '0';
+    } else {
+      document.getElementById('op-gastos-ars').value = '0';
+      document.getElementById('op-gastos-usd').value = (bruto * 0.0024).toFixed(2);
+    }
+  }
+
+  const gastosARS = parseFloat(document.getElementById('op-gastos-ars').value) || 0;
+  const gastosUSD = parseFloat(document.getElementById('op-gastos-usd').value) || 0;
+
+  let totalARS = 0;
+  let totalUSD = 0;
+
+  if (tipo === 'COMPRA') {
+    totalARS = (moneda === 'ARS' ? bruto : 0) + gastosARS;
+    totalUSD = (moneda === 'USD' ? bruto : 0) + gastosUSD;
+  } else if (tipo === 'VENTA') {
+    totalARS = (moneda === 'ARS' ? bruto : 0) - gastosARS;
+    totalUSD = (moneda === 'USD' ? bruto : 0) - gastosUSD;
+  }
+
+  return { bruto, gastosARS, gastosUSD, totalARS, totalUSD };
 }
 
-function recalcularTotalOp() {
-  const moneda = document.getElementById('op-moneda').value;
-  const pref = moneda === 'USD' ? 'USD ' : '$ ';
-  const total = calcularMontoOp();
-  document.getElementById('lbl-total-op').innerText = 'Total Calculado en ' + moneda + ' (Control)';
-  document.getElementById('op-total-vista').value = pref + fmt(total, 2);
+function recalcularTotalOp(autocompletar = false) {
+  const d = calcularDetallesOp(autocompletar);
+  let texto = [];
+  if (d.totalARS !== 0) texto.push('ARS $ ' + fmt(d.totalARS, 2));
+  if (d.totalUSD !== 0) texto.push('USD ' + fmt(d.totalUSD, 2));
+  document.getElementById('op-total-vista').value = texto.length > 0 ? texto.join(' + ') : '$ 0,00';
 }
+
+function registrarOperacion(e) {
+  e.preventDefault();
+  const fechaRaw = document.getElementById('op-fecha').value;
+  const fechaOp = fechaRaw ? fechaRaw.split('-').reverse().join('/') : new Date().toLocaleDateString('es-AR');
+  const tipo = document.getElementById('op-tipo').value;
+  const rubro = document.getElementById('op-rubro').value;
+  const monedaOp = document.getElementById('op-moneda').value;
+  let ticker = document.getElementById('op-ticker').value.toUpperCase().trim();
+  const nombre = document.getElementById('op-nombre').value.trim() || ticker;
+  const cant = parseFloat(document.getElementById('op-cantidad').value);
+  const precio = parseFloat(document.getElementById('op-precio').value) || 0;
+  const tcMep = parseFloat(document.getElementById('op-mep').value) || cotizaciones.MEP;
+  const tcOfi = parseFloat(document.getElementById('op-oficial').value) || cotizaciones.OFICIAL;
+
+  const d = calcularDetallesOp(false);
+
+  if (ticker.endsWith('D') && ticker.length >= 4) {
+    const baseTicker = ticker.slice(0, -1);
+    if (cartera.activos.some(x => x.ticker === baseTicker) || ticker === 'GOGLD' || ticker === 'GOOGLD') {
+      ticker = (ticker === 'GOGLD' || ticker === 'GOOGLD') ? 'GOOGL' : baseTicker;
+    }
+  }
+
+  const factor = (rubro === 'Obligaciones Negociables' || rubro === 'Letras y Bonos') ? 0.01 : 1;
+  let activo = cartera.activos.find(x => x.ticker === ticker);
+
+  if (tipo === 'COMPRA') {
+    const costoTotalARS = d.totalARS + (d.totalUSD * tcMep);
+    if (activo) {
+      activo.cantidad += cant;
+      activo.costoARS += costoTotalARS;
+    } else {
+      cartera.activos.push({ ticker, nombre, rubro, cantidad: cant, factor, costoARS: costoTotalARS, rentasUSD: 0 });
+    }
+    cartera.cajaARS = Math.max(0, cartera.cajaARS - d.totalARS);
+    cartera.cajaUSD = Math.max(0, cartera.cajaUSD - d.totalUSD);
+    if (!cotizaciones.precios[ticker] && monedaOp === 'ARS') cotizaciones.precios[ticker] = precio;
+
+  } else if (tipo === 'VENTA' && activo) {
+    activo.costoARS -= activo.costoARS * Math.min(1, cant / activo.cantidad);
+    activo.cantidad -= cant;
+    cartera.cajaARS += d.totalARS;
+    cartera.cajaUSD += d.totalUSD;
+    if (activo.cantidad <= 0) cartera.activos = cartera.activos.filter(x => x.ticker !== ticker);
+
+  } else if (tipo === 'RENTA') {
+    if (monedaOp === 'USD') {
+      if (activo) activo.rentasUSD += d.totalUSD;
+      cartera.cajaUSD += d.totalUSD;
+    } else {
+      if (activo) activo.rentasUSD += (d.totalARS / tcMep);
+      cartera.cajaARS += d.totalARS;
+    }
+  }
+
+  cartera.historial.push({ fecha: fechaOp, tipo, monedaOp, ticker, cant, precio, totalARS: d.totalARS, totalUSD: d.totalUSD, tcMep, tcOfi });
+  guardarTodo();
+  e.target.reset();
+  cargarFormularioGestion();
+  renderMonitor();
+  actualizarPreciosEnVivo();
+}
+
+
 
 function cargarFormularioGestion() {
   document.getElementById('cfg-capital').value = cartera.capitalInicialARS;
@@ -94,75 +186,6 @@ function guardarSaldos() {
   renderMonitor();
   alert('Saldos actualizados.');
 }
-
-function registrarOperacion(e) {
-  e.preventDefault();
-  const fechaRaw = document.getElementById('op-fecha').value;
-  const fechaOp = fechaRaw ? fechaRaw.split('-').reverse().join('/') : new Date().toLocaleDateString('es-AR');
-  const tipo = document.getElementById('op-tipo').value;
-  const rubro = document.getElementById('op-rubro').value;
-  const monedaOp = document.getElementById('op-moneda').value;
-  let ticker = document.getElementById('op-ticker').value.toUpperCase().trim();
-  const nombre = document.getElementById('op-nombre').value.trim() || ticker;
-  const cant = parseFloat(document.getElementById('op-cantidad').value);
-  const precio = parseFloat(document.getElementById('op-precio').value) || 0;
-  const totalFinal = calcularMontoOp();
-  const tcMep = parseFloat(document.getElementById('op-mep').value) || cotizaciones.MEP;
-  const tcOfi = parseFloat(document.getElementById('op-oficial').value) || cotizaciones.OFICIAL;
-
-  if (ticker.endsWith('D') && ticker.length >= 4) {
-    const baseTicker = ticker.slice(0, -1);
-    if (cartera.activos.some(x => x.ticker === baseTicker) || ticker === 'GOGLD') {
-      ticker = ticker === 'GOGLD' ? 'GOOGL' : baseTicker;
-    }
-  }
-
-  const factor = (rubro === 'Obligaciones Negociables' || rubro === 'Letras y Bonos') ? 0.01 : 1;
-  let activo = cartera.activos.find(x => x.ticker === ticker);
-
-  if (tipo === 'COMPRA') {
-    const costoARS = monedaOp === 'USD' ? totalFinal * tcMep : totalFinal;
-    if (activo) {
-      activo.cantidad += cant;
-      activo.costoARS += costoARS;
-    } else {
-      cartera.activos.push({ ticker, nombre, rubro, cantidad: cant, factor, costoARS: costoARS, rentasUSD: 0 });
-    }
-    if (monedaOp === 'USD') {
-      cartera.cajaUSD = Math.max(0, cartera.cajaUSD - totalFinal);
-    } else {
-      cartera.cajaARS = Math.max(0, cartera.cajaARS - totalFinal);
-    }
-    if (!cotizaciones.precios[ticker] && monedaOp === 'ARS') cotizaciones.precios[ticker] = precio;
-
-  } else if (tipo === 'VENTA' && activo) {
-    activo.costoARS -= activo.costoARS * Math.min(1, cant / activo.cantidad);
-    activo.cantidad -= cant;
-    if (monedaOp === 'USD') {
-      cartera.cajaUSD += totalFinal;
-    } else {
-      cartera.cajaARS += totalFinal;
-    }
-    if (activo.cantidad <= 0) cartera.activos = cartera.activos.filter(x => x.ticker !== ticker);
-
-  } else if (tipo === 'RENTA') {
-    if (monedaOp === 'USD') {
-      if (activo) activo.rentasUSD += totalFinal;
-      cartera.cajaUSD += totalFinal;
-    } else {
-      if (activo) activo.rentasUSD += (totalFinal / tcMep);
-      cartera.cajaARS += totalFinal;
-    }
-  }
-
-  cartera.historial.push({ fecha: fechaOp, tipo, monedaOp, ticker, cant, precio, totalFinal, tcMep, tcOfi });
-  guardarTodo();
-  e.target.reset();
-  cargarFormularioGestion();
-  renderMonitor();
-  actualizarPreciosEnVivo();
-}
-
 
 function eliminarActivo(idx) {
   if (confirm('¿Borrar este activo de la lista?')) {
