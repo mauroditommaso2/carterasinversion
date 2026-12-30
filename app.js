@@ -46,6 +46,52 @@ function setMoneda(m) {
   renderMonitor();
 }
 
+async function actualizarPreciosEnVivo() {
+  try {
+    const [resMep, resOficial] = await Promise.all([
+      fetch('https://dolarapi.com/v1/dolares/bolsa'),
+      fetch('https://dolarapi.com/v1/dolares/oficial')
+    ]);
+    if (resMep.ok) {
+      const dataMep = await resMep.json();
+      if (dataMep.venta) cotizaciones.MEP = dataMep.venta;
+    }
+    if (resOficial.ok) {
+      const dataOficial = await resOficial.json();
+      if (dataOficial.venta) cotizaciones.OFICIAL = dataOficial.venta;
+    }
+  } catch (e) {
+    console.log('Usando dólar de respaldo');
+  }
+
+  const fuentes = [
+    'https://data912.com',
+    'https://data912.com',
+    'https://data912.com',
+    'https://data912.com'
+  ];
+
+  for (const url of fuentes) {
+    try {
+      const res = await fetch(url);
+      if (res.ok) {
+        const lista = await res.json();
+        lista.forEach(item => {
+          if (item.symbol && item.c > 0) {
+            cotizaciones.precios[item.symbol] = item.c;
+          }
+        });
+      }
+    } catch (e) {
+      console.log('Error leyendo fuente:', url);
+    }
+  }
+
+  document.getElementById('hdr-mep').innerText = '$ ' + fmt(cotizaciones.MEP);
+  document.getElementById('hdr-oficial').innerText = '$ ' + fmt(cotizaciones.OFICIAL);
+  renderMonitor();
+}
+
 function renderMonitor() {
   const esUSD = monedaActual === 'USD';
   const tc = cotizaciones.MEP;
@@ -67,7 +113,7 @@ function renderMonitor() {
     const pct = (ganARS / a.costoARS) * 100;
 
     invHoyARS += valARS;
-    rubros[a.rubro] += valARS;
+    rubros[a.rubro] = (rubros[a.rubro] || 0) + valARS;
 
     const pShow = esUSD ? pHoy / tc : pHoy;
     const valShow = esUSD ? valARS / tc : valARS;
@@ -119,3 +165,6 @@ function renderDistribucion(rubros, totARS) {
 }
 
 renderMonitor();
+actualizarPreciosEnVivo();
+
+
