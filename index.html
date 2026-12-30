@@ -224,6 +224,53 @@
           </thead>
           <tbody id="tabla-gestion"></tbody>
         </table>
+                <!-- Panel oculto para editar un activo existente -->
+        <div id="panel-editar-activo" class="oculto" style="margin-top:20px; padding-top:16px; border-top:2px solid #e2e8f0;">
+          <h3 style="font-size:15px; color:#2563eb; margin-bottom:12px;">Editando: <span id="edit-titulo-ticker"></span></h3>
+          <input type="hidden" id="edit-idx" />
+          <div class="form-grid">
+            <div class="campo">
+              <label>Símbolo / Ticker</label>
+              <input type="text" id="edit-ticker" style="text-transform:uppercase;" />
+            </div>
+            <div class="campo">
+              <label>Descripción</label>
+              <input type="text" id="edit-nombre" />
+            </div>
+            <div class="campo">
+              <label>Rubro</label>
+              <select id="edit-rubro">
+                <option value="Obligaciones Negociables">Obligaciones Negociables</option>
+                <option value="Letras y Bonos">Letras y Bonos</option>
+                <option value="CEDEARs">CEDEARs</option>
+                <option value="Cauciones">Cauciones</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-grid">
+            <div class="campo">
+              <label>Cantidad</label>
+              <input type="number" step="any" id="edit-cantidad" />
+            </div>
+            <div class="campo">
+              <label>Costo Total ARS ($)</label>
+              <input type="number" step="any" id="edit-costo-ars" />
+            </div>
+            <div class="campo">
+              <label>Costo Histórico USD (US$)</label>
+              <input type="number" step="any" id="edit-costo-usd" />
+            </div>
+            <div class="campo">
+              <label>Rentas Cobradas (USD)</label>
+              <input type="number" step="any" id="edit-rentas-usd" />
+            </div>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button type="button" class="btn-primario" onclick="guardarEdicionActivo()">Guardar Cambios</button>
+            <button type="button" class="btn-secundario" onclick="cancelarEdicionActivo()">Cancelar</button>
+          </div>
+        </div>
+
       </div>
 
     </section>
