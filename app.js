@@ -48,6 +48,7 @@ function cargarFormularioGestion() {
   document.getElementById('cfg-capital').value = cartera.capitalInicialARS;
   document.getElementById('cfg-caja-ars').value = cartera.cajaARS;
   document.getElementById('cfg-caja-usd').value = cartera.cajaUSD;
+  document.getElementById('op-fecha').value = new Date().toISOString().split('T')[0];
   document.getElementById('op-mep').value = cotizaciones.MEP;
   document.getElementById('op-oficial').value = cotizaciones.OFICIAL;
 
@@ -73,6 +74,8 @@ function guardarSaldos() {
 
 function registrarOperacion(e) {
   e.preventDefault();
+  const fechaRaw = document.getElementById('op-fecha').value;
+  const fechaOp = fechaRaw ? fechaRaw.split('-').reverse().join('/') : new Date().toLocaleDateString('es-AR');
   const tipo = document.getElementById('op-tipo').value;
   const rubro = document.getElementById('op-rubro').value;
   const ticker = document.getElementById('op-ticker').value.toUpperCase().trim();
@@ -103,7 +106,7 @@ function registrarOperacion(e) {
     cartera.cajaUSD += cant;
   }
 
-  cartera.historial.push({ fecha: new Date().toLocaleDateString('es-AR'), tipo, ticker, cant, precio, tcMep, tcOfi });
+  cartera.historial.push({ fecha: fechaOp, tipo, ticker, cant, precio, tcMep, tcOfi });
   guardarTodo();
   e.target.reset();
   cargarFormularioGestion();
