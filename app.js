@@ -342,7 +342,7 @@ function renderMonitor() {
       .sort((a, b) => a.ticker.localeCompare(b.ticker));
 
     if (listaGrupo.length > 0) {
-       tbody.innerHTML += `<tr onclick="verDetalleActivo('${a.ticker}')" style="cursor:pointer;" title="Clic para ver cuentas y movimientos"><td><div class="ticker" style="color:#2563eb;">${a.ticker}</div><div class="nombre-activo">${a.nombre}</div></td><td class="num">${fmt(a.cantidad, 0)}</td><td class="num">${pref}${fmt(pShow)}</td><td class="num"><strong>${pref}${fmt(valShow)}</strong></td><td class="num ${claseColor}"><strong>${sig}${pref}${fmt(ganShow)}</strong><div style="font-size:12px;">${sig}${fmt(pct)}%</div></td></tr>`;
+      tbody.innerHTML += `<tr style="background:#f8fafc;"><td colspan="5" style="padding:8px 12px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#475569; border-top:1px solid #e2e8f0; border-bottom:1px solid #e2e8f0;">${nombreRubro}</td></tr>`;
 
       listaGrupo.forEach(a => {
         const pHoy = cotizaciones.precios[a.ticker] || 0;
@@ -363,7 +363,7 @@ function renderMonitor() {
         const claseColor = ganShow >= 0 ? 'positivo' : 'negativo';
         const sig = ganShow >= 0 ? '+' : '';
 
-        tbody.innerHTML += `<tr><td><div class="ticker">${a.ticker}</div><div class="nombre-activo">${a.nombre}</div></td><td class="num">${fmt(a.cantidad, 0)}</td><td class="num">${pref}${fmt(pShow)}</td><td class="num"><strong>${pref}${fmt(valShow)}</strong></td><td class="num ${claseColor}"><strong>${sig}${pref}${fmt(ganShow)}</strong><div style="font-size:12px;">${sig}${fmt(pct)}%</div></td></tr>`;
+        tbody.innerHTML += `<tr onclick="verDetalleActivo('${a.ticker}')" style="cursor:pointer;" title="Clic para ver cuentas y movimientos"><td><div class="ticker" style="color:#2563eb;">${a.ticker}</div><div class="nombre-activo">${a.nombre}</div></td><td class="num">${fmt(a.cantidad, 0)}</td><td class="num">${pref}${fmt(pShow)}</td><td class="num"><strong>${pref}${fmt(valShow)}</strong></td><td class="num ${claseColor}"><strong>${sig}${pref}${fmt(ganShow)}</strong><div style="font-size:12px;">${sig}${fmt(pct)}%</div></td></tr>`;
       });
     }
   });
@@ -459,7 +459,6 @@ function verDetalleActivo(ticker) {
 function cerrarDetalleActivo() {
   document.getElementById('modal-activo').classList.add('oculto');
 }
-
 
 renderMonitor();
 actualizarPreciosEnVivo();
