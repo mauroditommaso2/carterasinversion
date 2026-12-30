@@ -30,49 +30,175 @@
   </header>
 
   <main>
-    <div class="tarjetas-grid">
-      <div class="tarjeta">
-        <div class="tarjeta-titulo">Patrimonio Total Hoy</div>
-        <div id="kpi-total" class="kpi-grande">$ 0</div>
-        <div id="kpi-sub-total" class="kpi-secundario">Capital inicial: $ 0</div>
-      </div>
-
-      <div class="tarjeta">
-        <div class="tarjeta-titulo">Ganancia Acumulada</div>
-        <div id="kpi-ganancia" class="kpi-grande positivo">+$ 0</div>
-        <div id="kpi-rendimiento" class="kpi-secundario positivo">+0,00%</div>
-      </div>
-
-      <div class="tarjeta">
-        <div class="tarjeta-titulo">Liquidez sin invertir</div>
-        <div class="kpi-grande" style="font-size: 20px;">ARS $ <span id="kpi-caja-ars">0</span></div>
-        <div class="kpi-secundario">USD <span id="kpi-caja-usd">0,00</span></div>
-      </div>
+    <!-- Navegación entre Monitor y Gestión -->
+    <div class="tabs">
+      <button id="tab-monitor" class="tab-btn activo" onclick="cambiarTab('monitor')">Monitor</button>
+      <button id="tab-gestion" class="tab-btn" onclick="cambiarTab('gestion')">Gestionar Cartera</button>
     </div>
 
-    <div class="contenido-grid">
-      <div class="tarjeta">
-        <h2>¿En qué está invertida?</h2>
-        <div id="barra-distribucion" class="barra-progreso"></div>
-        <div id="leyenda-rubros"></div>
+    <!-- VISTA 1: MONITOR PARA TU VIEJO -->
+    <section id="vista-monitor" style="display:flex; flex-direction:column; gap:24px;">
+      <div class="tarjetas-grid">
+        <div class="tarjeta">
+          <div class="tarjeta-titulo">Patrimonio Total Hoy</div>
+          <div id="kpi-total" class="kpi-grande">$ 0</div>
+          <div id="kpi-sub-total" class="kpi-secundario">Capital inicial: $ 0</div>
+        </div>
+
+        <div class="tarjeta">
+          <div class="tarjeta-titulo">Ganancia Acumulada</div>
+          <div id="kpi-ganancia" class="kpi-grande positivo">+$ 0</div>
+          <div id="kpi-rendimiento" class="kpi-secundario positivo">+0,00%</div>
+        </div>
+
+        <div class="tarjeta">
+          <div class="tarjeta-titulo">Liquidez sin invertir</div>
+          <div class="kpi-grande" style="font-size: 20px;">ARS $ <span id="kpi-caja-ars">0</span></div>
+          <div class="kpi-secundario">USD <span id="kpi-caja-usd">0,00</span></div>
+        </div>
       </div>
 
+      <div class="contenido-grid">
+        <div class="tarjeta">
+          <h2>¿En qué está invertida?</h2>
+          <div id="barra-distribucion" class="barra-progreso"></div>
+          <div id="leyenda-rubros"></div>
+        </div>
+
+        <div class="tarjeta">
+          <h2>Detalle de Inversiones</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Activo</th>
+                <th class="num">Cant.</th>
+                <th class="num">Precio Hoy</th>
+                <th class="num">Tenencia</th>
+                <th class="num">Resultado</th>
+              </tr>
+            </thead>
+            <tbody id="tabla-activos"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VISTA 2: PANEL DE GESTIÓN (PARA VOS) -->
+    <section id="vista-gestion" class="oculto" style="display:flex; flex-direction:column; gap:20px;">
+      
+      <!-- Respaldo y Limpieza -->
+      <div class="barra-respaldo">
+        <div>
+          <strong>Respaldo de datos</strong>
+          <p class="subtitulo">Guardá una copia para abrirla desde el celular o restaurar.</p>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn-secundario" onclick="exportarRespaldo()">Descargar Respaldo</button>
+          <label class="btn-secundario" style="cursor:pointer;">
+            Cargar Respaldo <input type="file" accept=".json" onchange="importarRespaldo(event)" style="display:none;" />
+          </label>
+          <button class="btn-borrar" onclick="limpiarCartera()">Vaciar Ejemplo</button>
+        </div>
+      </div>
+
+      <!-- Ajuste de Capital y Caja -->
       <div class="tarjeta">
-        <h2>Detalle de Inversiones</h2>
+        <h2>1. Capital Inicial y Liquidez (Caja)</h2>
+        <div class="form-grid">
+          <div class="campo">
+            <label>Capital Inicial Aportado (ARS)</label>
+            <input type="number" step="any" id="cfg-capital" />
+          </div>
+          <div class="campo">
+            <label>Saldo Libre en Pesos (ARS)</label>
+            <input type="number" step="any" id="cfg-caja-ars" />
+          </div>
+          <div class="campo">
+            <label>Saldo Libre en Dólares (USD)</label>
+            <input type="number" step="any" id="cfg-caja-usd" />
+          </div>
+        </div>
+        <button class="btn-primario" onclick="guardarSaldos()">Actualizar Capital y Caja</button>
+      </div>
+
+      <!-- Registrar Operación -->
+      <div class="tarjeta">
+        <h2>2. Registrar Compra, Venta o Renta</h2>
+        <form onsubmit="registrarOperacion(event)">
+          <div class="form-grid">
+            <div class="campo">
+              <label>Operación</label>
+              <select id="op-tipo">
+                <option value="COMPRA">Compra</option>
+                <option value="VENTA">Venta</option>
+                <option value="RENTA">Cobro de Renta / Dividendo (USD)</option>
+              </select>
+            </div>
+            <div class="campo">
+              <label>Rubro</label>
+              <select id="op-rubro">
+                <option value="Obligaciones Negociables">Obligaciones Negociables</option>
+                <option value="CEDEARs">CEDEARs</option>
+                <option value="Letras y Bonos">Letras y Bonos</option>
+                <option value="Cauciones">Cauciones</option>
+              </select>
+            </div>
+            <div class="campo">
+              <label>Símbolo / Ticker (Ej: ARC1O)</label>
+              <input type="text" id="op-ticker" required style="text-transform:uppercase;" />
+            </div>
+            <div class="campo">
+              <label>Descripción corta (Opcional)</label>
+              <input type="text" id="op-nombre" placeholder="Ej: ON Aeropuertos" />
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="campo">
+              <label>Cantidad (o Monto USD si es Renta)</label>
+              <input type="number" step="any" id="op-cantidad" required />
+            </div>
+            <div class="campo">
+              <label>Precio Unitario en ARS (0 si es Renta)</label>
+              <input type="number" step="any" id="op-precio" value="0" required />
+            </div>
+            <div class="campo">
+              <label>Comisión + Gastos (%)</label>
+              <input type="number" step="any" id="op-comision" value="0.21" />
+            </div>
+            <div class="campo">
+              <label>TC MEP del día</label>
+              <input type="number" step="any" id="op-mep" />
+            </div>
+            <div class="campo">
+              <label>TC Oficial del día</label>
+              <input type="number" step="any" id="op-oficial" />
+            </div>
+          </div>
+
+          <button type="submit" class="btn-primario">Guardar Operación</button>
+        </form>
+      </div>
+
+      <!-- Listado para eliminar activos -->
+      <div class="tarjeta">
+        <h2>3. Activos Cargados</h2>
         <table>
           <thead>
             <tr>
               <th>Activo</th>
-              <th class="num">Cant.</th>
-              <th class="num">Precio Hoy</th>
-              <th class="num">Tenencia</th>
-              <th class="num">Resultado</th>
+              <th>Rubro</th>
+              <th class="num">Cantidad</th>
+              <th class="num">Costo Total ARS</th>
+              <th class="num">Rentas USD</th>
+              <th class="num">Acción</th>
             </tr>
           </thead>
-          <tbody id="tabla-activos"></tbody>
+          <tbody id="tabla-gestion"></tbody>
         </table>
       </div>
-    </div>
+
+    </section>
   </main>
 
   <script src="app.js"></script>
