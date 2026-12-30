@@ -129,18 +129,18 @@
             <div class="campo">
               <label>Fecha de operación</label>
               <input type="date" id="op-fecha" required />
-            </div>            
+            </div>
             <div class="campo">
               <label>Operación</label>
-              <select id="op-tipo">
+              <select id="op-tipo" onchange="recalcularTotalOp()">
                 <option value="COMPRA">Compra</option>
                 <option value="VENTA">Venta</option>
-                <option value="RENTA">Cobro de Renta / Dividendo (USD)</option>
+                <option value="RENTA">Cobro de Renta / Dividendo</option>
               </select>
             </div>
             <div class="campo">
               <label>Rubro</label>
-              <select id="op-rubro">
+              <select id="op-rubro" onchange="recalcularTotalOp()">
                 <option value="Obligaciones Negociables">Obligaciones Negociables</option>
                 <option value="CEDEARs">CEDEARs</option>
                 <option value="Letras y Bonos">Letras y Bonos</option>
@@ -159,17 +159,31 @@
 
           <div class="form-grid">
             <div class="campo">
-              <label>Cantidad (o Monto USD si es Renta)</label>
-              <input type="number" step="any" id="op-cantidad" required />
+              <label>Moneda de pago / cobro</label>
+              <select id="op-moneda" onchange="recalcularTotalOp()">
+                <option value="ARS">Pesos (ARS $)</option>
+                <option value="USD">Dólares (USD US$)</option>
+              </select>
             </div>
             <div class="campo">
-              <label>Precio Unitario en ARS (0 si es Renta)</label>
-              <input type="number" step="any" id="op-precio" value="0" required />
+              <label>Cantidad (o Monto si es Renta)</label>
+              <input type="number" step="any" id="op-cantidad" oninput="recalcularTotalOp()" required />
             </div>
             <div class="campo">
-              <label>Comisión + Gastos (%)</label>
-              <input type="number" step="any" id="op-comision" value="0.21" />
+              <label>Precio Unitario (0 si es Renta)</label>
+              <input type="number" step="any" id="op-precio" value="0" oninput="recalcularTotalOp()" required />
             </div>
+            <div class="campo">
+              <label>Comisión + Gastos (%) — Editable</label>
+              <input type="number" step="any" id="op-comision" value="0.21" oninput="recalcularTotalOp()" />
+            </div>
+            <div class="campo">
+              <label id="lbl-total-op" style="color:#475569;">Total Calculado (Control)</label>
+              <input type="text" id="op-total-vista" readonly style="font-weight:700; background:#f1f5f9; color:#0f172a; cursor:default;" value="$ 0,00" />
+            </div>
+          </div>
+
+          <div class="form-grid">
             <div class="campo">
               <label>TC MEP del día</label>
               <input type="number" step="any" id="op-mep" />
