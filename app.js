@@ -288,30 +288,42 @@ function renderMonitor() {
   const tc = cotizaciones.MEP;
   const pref = esUSD ? 'USD ' : '$ ';
   let invHoyARS = 0;
-  const rubros = { 'Obligaciones Negociables': 0, 'CEDEARs': 0, 'Letras y Bonos': 0, 'Cauciones': 0, 'Liquidez': cartera.cajaARS + (cartera.cajaUSD * tc) };
+  const rubros = { 'Obligaciones Negociables': 0, 'Letras y Bonos': 0, 'CEDEARs': 0, 'Cauciones': 0, 'Liquidez': cartera.cajaARS + (cartera.cajaUSD * tc) };
   const tbody = document.getElementById('tabla-activos');
   tbody.innerHTML = '';
 
-  cartera.activos.forEach(a => {
-    const pHoy = cotizaciones.precios[a.ticker] || 0;
-    const valARS = a.cantidad * pHoy * a.factor;
-    const valUSD = valARS / tc;
-    const ganARS = (valARS + a.rentasUSD * tc) - a.costoARS;
-    const ganUSD = (valUSD + a.rentasUSD) - (a.costoUSD || (a.costoARS / 1560));
+  const ordenRubros = ['Obligaciones Negociables', 'Letras y Bonos', 'CEDEARs', 'Cauciones'];
 
-    invHoyARS += valARS;
-    rubros[a.rubro] = (rubros[a.rubro] || 0) + valARS;
+  ordenRubros.forEach(nombreRubro => {
+    const listaGrupo = cartera.activos
+      .filter(a => a.rubro === nombreRubro)
+      .sort((a, b) => a.ticker.localeCompare(b.ticker));
 
-    const pShow = esUSD ? (pHoy * a.factor) / tc : pHoy;
-    const valShow = esUSD ? valUSD : valARS;
-    const ganShow = esUSD ? ganUSD : ganARS;
-    const pct = esUSD
-      ? ((a.costoUSD > 0 ? (ganUSD / a.costoUSD) * 100 : 0))
-      : ((a.costoARS > 0 ? (ganARS / a.costoARS) * 100 : 0));
-    const claseColor = ganShow >= 0 ? 'positivo' : 'negativo';
-    const sig = ganShow >= 0 ? '+' : '';
+    if (listaGrupo.length > 0) {
+      tbody.innerHTML += `<tr style="background:#f8fafc;"><td colspan="5" style="padding:8px 12px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#475569; border-top:1px solid #e2e8f0; border-bottom:1px solid #e2e8f0;">${nombreRubro}</td></tr>`;
 
-    tbody.innerHTML += `<tr><td><div class="ticker">${a.ticker}</div><div class="nombre-activo">${a.nombre}</div></td><td class="num">${fmt(a.cantidad, 0)}</td><td class="num">${pref}${fmt(pShow)}</td><td class="num"><strong>${pref}${fmt(valShow)}</strong></td><td class="num ${claseColor}"><strong>${sig}${pref}${fmt(ganShow)}</strong><div style="font-size:12px;">${sig}${fmt(pct)}%</div></td></tr>`;
+      listaGrupo.forEach(a => {
+        const pHoy = cotizaciones.precios[a.ticker] || 0;
+        const valARS = a.cantidad * pHoy * a.factor;
+        const valUSD = valARS / tc;
+        const ganARS = (valARS + a.rentasUSD * tc) - a.costoARS;
+        const ganUSD = (valUSD + a.rentasUSD) - (a.costoUSD || (a.costoARS / 1560));
+
+        invHoyARS += valARS;
+        rubros[a.rubro] = (rubros[a.rubro] || 0) + valARS;
+
+        const pShow = esUSD ? (pHoy * a.factor) / tc : pHoy;
+        const valShow = esUSD ? valUSD : valARS;
+        const ganShow = esUSD ? ganUSD : ganARS;
+        const pct = esUSD
+          ? (a.costoUSD > 0 ? (ganUSD / a.costoUSD) * 100 : 0)
+          : (a.costoARS > 0 ? (ganARS / a.costoARS) * 100 : 0);
+        const claseColor = ganShow >= 0 ? 'positivo' : 'negativo';
+        const sig = ganShow >= 0 ? '+' : '';
+
+        tbody.innerHTML += `<tr><td><div class="ticker">${a.ticker}</div><div class="nombre-activo">${a.nombre}</div></td><td class="num">${fmt(a.cantidad, 0)}</td><td class="num">${pref}${fmt(pShow)}</td><td class="num"><strong>${pref}${fmt(valShow)}</strong></td><td class="num ${claseColor}"><strong>${sig}${pref}${fmt(ganShow)}</strong><div style="font-size:12px;">${sig}${fmt(pct)}%</div></td></tr>`;
+      });
+    }
   });
 
   const totARS = invHoyARS + rubros['Liquidez'];
@@ -320,7 +332,6 @@ function renderMonitor() {
   const patMostrar = esUSD ? totUSD : totARS;
   const ganTotMostrar = patMostrar - capAportado;
   const rendPct = capAportado > 0 ? (ganTotMostrar / capAportado) * 100 : 0;
- 
 
   document.getElementById('kpi-total').innerText = pref + fmt(patMostrar);
   document.getElementById('kpi-sub-total').innerText = 'Capital aportado: ' + pref + fmt(capAportado);
@@ -330,7 +341,7 @@ function renderMonitor() {
   document.getElementById('kpi-caja-usd').innerText = fmt(cartera.cajaUSD);
 
   const activosRubros = Object.entries(rubros).filter(([_, v]) => v > 0);
-  const cols = { 'Obligaciones Negociables': '#2563eb', 'CEDEARs': '#10b981', 'Letras y Bonos': '#f59e0b', 'Cauciones': '#8b5cf6', 'Liquidez': '#94a3b8' };
+  const cols = { 'Obligaciones Negociables': '#2563eb', 'Letras y Bonos': '#f59e0b', 'CEDEARs': '#10b981', 'Cauciones': '#8b5cf6', 'Liquidez': '#94a3b8' };
   document.getElementById('barra-distribucion').innerHTML = activosRubros.map(([l, v]) => `<div style="width:${totARS > 0 ? (v / totARS) * 100 : 0}%; background:${cols[l] || '#64748b'};"></div>`).join('');
   document.getElementById('leyenda-rubros').innerHTML = activosRubros.map(([l, v]) => `<div class="leyenda-item"><span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${cols[l] || '#64748b'};margin-right:8px;"></span>${l}</span><strong>${fmt(totARS > 0 ? (v / totARS) * 100 : 0, 1)}%</strong></div>`).join('');
 }
