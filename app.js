@@ -1,6 +1,6 @@
 let monedaActual = 'ARS';
 
-const cotizaciones = {
+const cotizacionesPorDefecto = {
   MEP: 1200.00,
   OFICIAL: 1050.00,
   precios: {
@@ -8,6 +8,9 @@ const cotizaciones = {
     'GOOGL': 8580.00
   }
 };
+
+// Carga el último valor guardado en el navegador (o usa el respaldo inicial)
+let cotizaciones = JSON.parse(localStorage.getItem('monitor_cotizaciones')) || cotizacionesPorDefecto;
 
 const cartera = {
   capitalInicialARS: 20500000,
@@ -46,53 +49,70 @@ function setMoneda(m) {
   renderMonitor();
 }
 
+function guardarUltimoValor() {
+  localStorage.setItem('monitor_cotizaciones', JSON.stringify(cotizaciones));
+}
+
 async function actualizarPreciosEnVivo() {
+  let huboCambios = false;
+
+  // 1. Dólar MEP y Oficial (DolarApi)
   try {
     const [resMep, resOficial] = await Promise.all([
-      fetch('https://dolarapi.com/v1/dolares/bolsa'),
-      fetch('https://dolarapi.com/v1/dolares/oficial')
+      fetch('https://dolarapi.com'),
+      fetch('https://dolarapi.com')
     ]);
     if (resMep.ok) {
       const dataMep = await resMep.json();
-      if (dataMep.venta) cotizaciones.MEP = dataMep.venta;
+      if (dataMep.venta > 0) {
+        cotizaciones.MEP = dataMep.venta;
+        huboCambios = true;
+      }
     }
     if (resOficial.ok) {
       const dataOficial = await resOficial.json();
-      if (dataOficial.venta) cotizaciones.OFICIAL = dataOficial.venta;
+      if (dataOficial.venta > 0) {
+        cotizaciones.OFICIAL = dataOficial.venta;
+        huboCambios = true;
+      }
     }
   } catch (e) {
-    console.log('Usando dólar de respaldo');
+    console.log('Fallo DolarApi: se mantiene último valor guardado.');
   }
 
-  const fuentes = [
-    'https://data912.com',
-    'https://data912.com',
-    'https://data912.com',
-    'https://data912.com'
-  ];
+  // 2. Precios de ONs, CEDEARs, Letras y Bonos (Data912)
+  const base = 'https://data912.com/live/';
+  const categorias = ['arg_corp', 'arg_cedears', 'arg_notes', 'arg_bonds'];
 
-  for (const url of fuentes) {
+  for (const cat of categorias) {
     try {
-      const res = await fetch(url);
+      const res = await fetch(base + cat);
       if (res.ok) {
         const lista = await res.json();
         lista.forEach(item => {
           if (item.symbol && item.c > 0) {
             cotizaciones.precios[item.symbol] = item.c;
+            huboCambios = true;
           }
         });
       }
     } catch (e) {
-      console.log('Error leyendo fuente:', url);
+      console.log('Fallo categoría ' + cat + ': se mantiene último valor guardado.');
     }
   }
 
-  document.getElementById('hdr-mep').innerText = '$ ' + fmt(cotizaciones.MEP);
-  document.getElementById('hdr-oficial').innerText = '$ ' + fmt(cotizaciones.OFICIAL);
+  // Si logró consultar algo nuevo, lo guarda como último valor válido
+  if (huboCambios) {
+    guardarUltimoValor();
+  }
+
   renderMonitor();
 }
 
 function renderMonitor() {
+  document.getElementById('hdr-mep').innerText = '$ ' + fmt(cotizaciones.MEP);
+  document.getElementById('hdr-oficial').innerText = '$ ' + fmt(cotizaciones.OFICIAL);
+
   const esUSD = monedaActual === 'USD';
   const tc = cotizaciones.MEP;
   const pref = esUSD ? 'USD ' : '$ ';
@@ -113,7 +133,7 @@ function renderMonitor() {
     const pct = (ganARS / a.costoARS) * 100;
 
     invHoyARS += valARS;
-    rubros[a.rubro] = (rubros[a.rubro] || 0) + valARS;
+    rubros[a.rubro] += valARS;
 
     const pShow = esUSD ? pHoy / tc : pHoy;
     const valShow = esUSD ? valARS / tc : valARS;
@@ -166,5 +186,3 @@ function renderDistribucion(rubros, totARS) {
 
 renderMonitor();
 actualizarPreciosEnVivo();
-
-
