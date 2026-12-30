@@ -342,7 +342,7 @@ function renderMonitor() {
       .sort((a, b) => a.ticker.localeCompare(b.ticker));
 
     if (listaGrupo.length > 0) {
-      tbody.innerHTML += `<tr style="background:#f8fafc;"><td colspan="5" style="padding:8px 12px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#475569; border-top:1px solid #e2e8f0; border-bottom:1px solid #e2e8f0;">${nombreRubro}</td></tr>`;
+       tbody.innerHTML += `<tr onclick="verDetalleActivo('${a.ticker}')" style="cursor:pointer;" title="Clic para ver cuentas y movimientos"><td><div class="ticker" style="color:#2563eb;">${a.ticker}</div><div class="nombre-activo">${a.nombre}</div></td><td class="num">${fmt(a.cantidad, 0)}</td><td class="num">${pref}${fmt(pShow)}</td><td class="num"><strong>${pref}${fmt(valShow)}</strong></td><td class="num ${claseColor}"><strong>${sig}${pref}${fmt(ganShow)}</strong><div style="font-size:12px;">${sig}${fmt(pct)}%</div></td></tr>`;
 
       listaGrupo.forEach(a => {
         const pHoy = cotizaciones.precios[a.ticker] || 0;
@@ -387,6 +387,79 @@ function renderMonitor() {
   document.getElementById('barra-distribucion').innerHTML = activosRubros.map(([l, v]) => `<div style="width:${totARS > 0 ? (v / totARS) * 100 : 0}%; background:${cols[l] || '#64748b'};"></div>`).join('');
   document.getElementById('leyenda-rubros').innerHTML = activosRubros.map(([l, v]) => `<div class="leyenda-item"><span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${cols[l] || '#64748b'};margin-right:8px;"></span>${l}</span><strong>${fmt(totARS > 0 ? (v / totARS) * 100 : 0, 1)}%</strong></div>`).join('');
 }
+
+function verDetalleActivo(ticker) {
+  const a = cartera.activos.find(x => x.ticker === ticker);
+  if (!a) return;
+
+  const tc = cotizaciones.MEP;
+  const pHoy = cotizaciones.precios[a.ticker] || 0;
+  const valARS = a.cantidad * pHoy * a.factor;
+  const valUSD = valARS / tc;
+  const costoUSD = a.costoUSD || (a.costoARS / 1560);
+  const rentasARS = (a.rentasUSD || 0) * tc;
+  const ganARS = (valARS + rentasARS) - a.costoARS;
+  const ganUSD = (valUSD + (a.rentasUSD || 0)) - costoUSD;
+  const pctARS = a.costoARS > 0 ? (ganARS / a.costoARS) * 100 : 0;
+  const pctUSD = costoUSD > 0 ? (ganUSD / costoUSD) * 100 : 0;
+
+  const pCompraPromARS = a.cantidad > 0 ? (a.costoARS / (a.cantidad * a.factor)) : 0;
+  const pCompraPromUSD = a.cantidad > 0 ? (costoUSD / (a.cantidad * a.factor)) : 0;
+
+  document.getElementById('det-titulo').innerText = a.ticker + ' — ' + a.nombre;
+  document.getElementById('det-subtitulo').innerText = 'Rubro: ' + a.rubro + ' · Factor de cotización: ' + a.factor;
+
+  document.getElementById('det-cuentas').innerHTML = `
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
+      <div>
+        <strong style="color:#0f172a;">Cálculo en Pesos (ARS)</strong>
+        <p style="margin-top:6px;">• Cantidad: <strong>${fmt(a.cantidad, 0)}</strong> (Precio prom. compra: $ ${fmt(pCompraPromARS)})</p>
+        <p>• Costo Total Cargado: <strong>$ ${fmt(a.costoARS)}</strong></p>
+        <p>• Valuación Hoy (${fmt(a.cantidad, 0)} × $ ${fmt(pHoy)} × ${a.factor}): <strong>$ ${fmt(valARS)}</strong></p>
+        <p>• (+) Rentas cobradas hoy (USD ${fmt(a.rentasUSD)} × $ ${fmt(tc)}): <strong>$ ${fmt(rentasARS)}</strong></p>
+        <p style="margin-top:6px; padding-top:6px; border-top:1px dashed #cbd5e1;">
+          Resultado ARS: <strong class="${ganARS >= 0 ? 'positivo' : 'negativo'}">${ganARS >= 0 ? '+' : ''}$ ${fmt(ganARS)} (${fmt(pctARS)}%)</strong>
+        </p>
+      </div>
+      <div>
+        <strong style="color:#0f172a;">Cálculo en Dólares (USD MEP)</strong>
+        <p style="margin-top:6px;">• Precio prom. compra USD: <strong>USD ${fmt(pCompraPromUSD)}</strong></p>
+        <p>• Costo Histórico USD: <strong>USD ${fmt(costoUSD)}</strong></p>
+        <p>• Valuación Hoy USD ($ ${fmt(valARS)} / $ ${fmt(tc)}): <strong>USD ${fmt(valUSD)}</strong></p>
+        <p>• (+) Rentas cobradas USD: <strong>USD ${fmt(a.rentasUSD)}</strong></p>
+        <p style="margin-top:6px; padding-top:6px; border-top:1px dashed #cbd5e1;">
+          Resultado USD: <strong class="${ganUSD >= 0 ? 'positivo' : 'negativo'}">${ganUSD >= 0 ? '+' : ''}USD ${fmt(ganUSD)} (${fmt(pctUSD)}%)</strong>
+        </p>
+      </div>
+    </div>`;
+
+  const movs = (cartera.historial || []).filter(h =>
+    h.ticker === ticker || (h.ticker.endsWith('D') && h.ticker.slice(0, -1) === ticker) || (ticker === 'GOOGL' && (h.ticker === 'GOGLD' || h.ticker === 'GOOGLD'))
+  );
+
+  const tbodyMovs = document.getElementById('det-movimientos');
+  if (movs.length === 0) {
+    tbodyMovs.innerHTML = '<tr><td colspan="7" style="text-align:center; color:#64748b;">No hay movimientos individuales en el historial (se cargó como saldo inicial).</td></tr>';
+  } else {
+    tbodyMovs.innerHTML = movs.map(m => `
+      <tr>
+        <td>${m.fecha || '-'}</td>
+        <td><strong>${m.tipo}</strong> (${m.monedaOp || 'ARS'})</td>
+        <td class="num">${fmt(m.cant, 0)}</td>
+        <td class="num">${fmt(m.precio)}</td>
+        <td class="num">$ ${fmt(m.totalARS || 0)}</td>
+        <td class="num">USD ${fmt(m.totalUSD || 0)}</td>
+        <td class="num">$ ${fmt(m.tcMep || 0)}</td>
+      </tr>`).join('');
+  }
+
+  document.getElementById('modal-activo').classList.remove('oculto');
+}
+
+function cerrarDetalleActivo() {
+  document.getElementById('modal-activo').classList.add('oculto');
+}
+
 
 renderMonitor();
 actualizarPreciosEnVivo();
