@@ -174,11 +174,15 @@
               <input type="number" step="any" id="op-precio" value="0" oninput="recalcularTotalOp()" required />
             </div>
             <div class="campo">
-              <label>Comisión + Gastos (%) — Editable</label>
-              <input type="number" step="any" id="op-comision" value="0.21" oninput="recalcularTotalOp()" />
+              <label>Comisión + Gastos ARS ($)</label>
+              <input type="number" step="any" id="op-gastos-ars" value="0" oninput="recalcularTotalOp()" />
             </div>
             <div class="campo">
-              <label id="lbl-total-op" style="color:#475569;">Total Calculado (Control)</label>
+              <label>Comisión + Gastos USD (US$)</label>
+              <input type="number" step="any" id="op-gastos-usd" value="0" oninput="recalcularTotalOp()" />
+            </div>
+            <div class="campo">
+              <label id="lbl-total-op" style="color:#475569;">Impacto Total en Caja (Control)</label>
               <input type="text" id="op-total-vista" readonly style="font-weight:700; background:#f1f5f9; color:#0f172a; cursor:default;" value="$ 0,00" />
             </div>
           </div>
