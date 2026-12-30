@@ -19,7 +19,7 @@ const cartera = {
       nombre: 'ON Aeropuertos Arg. 2031',
       rubro: 'Obligaciones Negociables',
       cantidad: 11000,
-      factor: 0.01,
+      factor: 10,
       costoARS: 18595969.70,
       rentasUSD: 225.55
     },
