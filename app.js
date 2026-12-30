@@ -121,8 +121,12 @@ function cargarFormularioGestion() {
       <td class="num">${fmt(a.cantidad, 0)}</td>
       <td class="num">$ ${fmt(a.costoARS)}</td>
       <td class="num">USD ${fmt(a.rentasUSD)}</td>
-      <td class="num"><button class="btn-borrar" onclick="eliminarActivo(${idx})">Borrar</button></td>
+      <td class="num" style="display:flex; gap:6px; justify-content:flex-end;">
+        <button class="btn-secundario" style="padding:4px 8px; font-size:12px;" onclick="abrirEditarActivo(${idx})">Editar</button>
+        <button class="btn-borrar" onclick="eliminarActivo(${idx})">Borrar</button>
+      </td>
     </tr>`).join('');
+
 }
 
 function guardarSaldos() {
@@ -219,6 +223,44 @@ function eliminarActivo(idx) {
     renderMonitor();
   }
 }
+function abrirEditarActivo(idx) {
+  const a = cartera.activos[idx];
+  document.getElementById('edit-idx').value = idx;
+  document.getElementById('edit-titulo-ticker').innerText = a.ticker;
+  document.getElementById('edit-ticker').value = a.ticker;
+  document.getElementById('edit-nombre').value = a.nombre;
+  document.getElementById('edit-rubro').value = a.rubro;
+  document.getElementById('edit-cantidad').value = a.cantidad;
+  document.getElementById('edit-costo-ars').value = a.costoARS;
+  document.getElementById('edit-costo-usd').value = a.costoUSD || 0;
+  document.getElementById('edit-rentas-usd').value = a.rentasUSD || 0;
+  document.getElementById('panel-editar-activo').classList.remove('oculto');
+}
+
+function cancelarEdicionActivo() {
+  document.getElementById('panel-editar-activo').classList.add('oculto');
+}
+
+function guardarEdicionActivo() {
+  const idx = parseInt(document.getElementById('edit-idx').value);
+  const a = cartera.activos[idx];
+  if (!a) return;
+
+  a.ticker = document.getElementById('edit-ticker').value.toUpperCase().trim();
+  a.nombre = document.getElementById('edit-nombre').value.trim() || a.ticker;
+  a.rubro = document.getElementById('edit-rubro').value;
+  a.factor = (a.rubro === 'Obligaciones Negociables' || a.rubro === 'Letras y Bonos') ? 0.01 : 1;
+  a.cantidad = parseFloat(document.getElementById('edit-cantidad').value) || 0;
+  a.costoARS = parseFloat(document.getElementById('edit-costo-ars').value) || 0;
+  a.costoUSD = parseFloat(document.getElementById('edit-costo-usd').value) || 0;
+  a.rentasUSD = parseFloat(document.getElementById('edit-rentas-usd').value) || 0;
+
+  guardarTodo();
+  cancelarEdicionActivo();
+  cargarFormularioGestion();
+  renderMonitor();
+}
+
 
 function limpiarCartera() {
   if (confirm('¿Vaciar todos los datos?')) {
