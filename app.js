@@ -3,13 +3,13 @@ let monedaActual = 'ARS';
 const cotizacionesPorDefecto = {
   MEP: 1200.00,
   OFICIAL: 1050.00,
+  ultimaActualizacion: 'Sin actualizar aún (valores iniciales)',
   precios: {
     'ARC1O': 177.12,
     'GOOGL': 8580.00
   }
 };
 
-// Carga el último valor guardado en el navegador (o usa el respaldo inicial)
 let cotizaciones = JSON.parse(localStorage.getItem('monitor_cotizaciones')) || cotizacionesPorDefecto;
 
 const cartera = {
@@ -49,6 +49,11 @@ function setMoneda(m) {
   renderMonitor();
 }
 
+function obtenerFechaHoraAhora() {
+  const ahora = new Date();
+  return ahora.toLocaleDateString('es-AR') + ' ' + ahora.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }) + ' hs';
+}
+
 function guardarUltimoValor() {
   localStorage.setItem('monitor_cotizaciones', JSON.stringify(cotizaciones));
 }
@@ -56,7 +61,6 @@ function guardarUltimoValor() {
 async function actualizarPreciosEnVivo() {
   let huboCambios = false;
 
-  // 1. Dólar MEP y Oficial (DolarApi)
   try {
     const [resMep, resOficial] = await Promise.all([
       fetch('https://dolarapi.com'),
@@ -80,8 +84,7 @@ async function actualizarPreciosEnVivo() {
     console.log('Fallo DolarApi: se mantiene último valor guardado.');
   }
 
-  // 2. Precios de ONs, CEDEARs, Letras y Bonos (Data912)
-  const base = 'https://data912.com/live/';
+  const base = 'https://data912.com';
   const categorias = ['arg_corp', 'arg_cedears', 'arg_notes', 'arg_bonds'];
 
   for (const cat of categorias) {
@@ -101,8 +104,8 @@ async function actualizarPreciosEnVivo() {
     }
   }
 
-  // Si logró consultar algo nuevo, lo guarda como último valor válido
   if (huboCambios) {
+    cotizaciones.ultimaActualizacion = obtenerFechaHoraAhora();
     guardarUltimoValor();
   }
 
@@ -110,6 +113,7 @@ async function actualizarPreciosEnVivo() {
 }
 
 function renderMonitor() {
+  document.getElementById('subtitulo-fecha').innerText = 'Última actualización: ' + (cotizaciones.ultimaActualizacion || 'Sin actualizar');
   document.getElementById('hdr-mep').innerText = '$ ' + fmt(cotizaciones.MEP);
   document.getElementById('hdr-oficial').innerText = '$ ' + fmt(cotizaciones.OFICIAL);
 
