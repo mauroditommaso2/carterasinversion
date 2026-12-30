@@ -61,10 +61,11 @@ function guardarUltimoValor() {
 async function actualizarPreciosEnVivo() {
   let huboCambios = false;
 
+  const urlDolar = 'https://dolarapi.com' + '/v1/dolares/';
   try {
     const [resMep, resOficial] = await Promise.all([
-      fetch('https://dolarapi.com'),
-      fetch('https://dolarapi.com')
+      fetch(urlDolar + 'bolsa'),
+      fetch(urlDolar + 'oficial')
     ]);
     if (resMep.ok) {
       const dataMep = await resMep.json();
@@ -84,12 +85,12 @@ async function actualizarPreciosEnVivo() {
     console.log('Fallo DolarApi: se mantiene último valor guardado.');
   }
 
-  const base = 'https://data912.com';
+  const urlData = 'https://data912.com' + '/live/';
   const categorias = ['arg_corp', 'arg_cedears', 'arg_notes', 'arg_bonds'];
 
   for (const cat of categorias) {
     try {
-      const res = await fetch(base + cat);
+      const res = await fetch(urlData + cat);
       if (res.ok) {
         const lista = await res.json();
         lista.forEach(item => {
@@ -111,6 +112,7 @@ async function actualizarPreciosEnVivo() {
 
   renderMonitor();
 }
+
 
 function renderMonitor() {
   document.getElementById('subtitulo-fecha').innerText = 'Última actualización: ' + (cotizaciones.ultimaActualizacion || 'Sin actualizar');
