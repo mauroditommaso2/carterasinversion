@@ -35,16 +35,14 @@ const cartera = {
   ]
 };
 
-let chart = null;
-
 function fmt(n, d = 2) {
   return n.toLocaleString('es-AR', { minimumFractionDigits: d, maximumFractionDigits: d });
 }
 
 function setMoneda(m) {
   monedaActual = m;
-  document.getElementById('btn-ars').className = m === 'ARS' ? 'px-3 py-1 rounded-md bg-white text-slate-900 shadow-sm' : 'px-3 py-1 rounded-md text-slate-600';
-  document.getElementById('btn-usd').className = m === 'USD' ? 'px-3 py-1 rounded-md bg-white text-slate-900 shadow-sm' : 'px-3 py-1 rounded-md text-slate-600';
+  document.getElementById('btn-ars').className = m === 'ARS' ? 'activo' : '';
+  document.getElementById('btn-usd').className = m === 'USD' ? 'activo' : '';
   renderMonitor();
 }
 
@@ -54,7 +52,11 @@ function renderMonitor() {
   const pref = esUSD ? 'USD ' : '$ ';
 
   let invHoyARS = 0;
-  const rubros = { 'Obligaciones Negociables': 0, 'CEDEARs': 0, 'Liquidez': cartera.cajaARS + (cartera.cajaUSD * tc) };
+  const rubros = {
+    'Obligaciones Negociables': 0,
+    'CEDEARs': 0,
+    'Liquidez': cartera.cajaARS + (cartera.cajaUSD * tc)
+  };
   const tbody = document.getElementById('tabla-activos');
   tbody.innerHTML = '';
 
@@ -70,16 +72,16 @@ function renderMonitor() {
     const pShow = esUSD ? pHoy / tc : pHoy;
     const valShow = esUSD ? valARS / tc : valARS;
     const ganShow = esUSD ? ganARS / tc : ganARS;
-    const color = ganShow >= 0 ? 'text-emerald-600' : 'text-rose-600';
+    const claseColor = ganShow >= 0 ? 'positivo' : 'negativo';
     const sig = ganShow >= 0 ? '+' : '';
 
     tbody.innerHTML += `
-      <tr class="hover:bg-slate-50">
-        <td class="py-3 px-4"><div class="font-bold">${a.ticker}</div><div class="text-xs text-slate-400">${a.nombre}</div></td>
-        <td class="py-3 px-4 text-right">${fmt(a.cantidad, 0)}</td>
-        <td class="py-3 px-4 text-right">${pref}${fmt(pShow)}</td>
-        <td class="py-3 px-4 text-right font-semibold">${pref}${fmt(valShow)}</td>
-        <td class="py-3 px-4 text-right font-semibold ${color}">${sig}${pref}${fmt(ganShow)}<div class="text-xs">${sig}${fmt(pct)}%</div></td>
+      <tr>
+        <td><div class="ticker">${a.ticker}</div><div class="nombre-activo">${a.nombre}</div></td>
+        <td class="num">${fmt(a.cantidad, 0)}</td>
+        <td class="num">${pref}${fmt(pShow)}</td>
+        <td class="num"><strong>${pref}${fmt(valShow)}</strong></td>
+        <td class="num ${claseColor}"><strong>${sig}${pref}${fmt(ganShow)}</strong><div style="font-size:12px;">${sig}${fmt(pct)}%</div></td>
       </tr>`;
   });
 
@@ -94,26 +96,26 @@ function renderMonitor() {
   document.getElementById('kpi-caja-ars').innerText = fmt(cartera.cajaARS);
   document.getElementById('kpi-caja-usd').innerText = fmt(cartera.cajaUSD);
 
-  renderChart(rubros, totARS);
+  renderDistribucion(rubros, totARS);
 }
 
-function renderChart(rubros, totARS) {
+function renderDistribucion(rubros, totARS) {
   const labels = Object.keys(rubros);
-  const vals = Object.values(rubros).map(v => monedaActual === 'USD' ? v / cotizaciones.MEP : v);
   const cols = ['#2563eb', '#10b981', '#94a3b8'];
 
-  if (chart) chart.destroy();
-  chart = new Chart(document.getElementById('chartDistribucion'), {
-    type: 'doughnut',
-    data: { labels, datasets: [{ data: vals, backgroundColor: cols, borderWidth: 0 }] },
-    options: { cutout: '70%', plugins: { legend: { display: false } } }
-  });
+  document.getElementById('barra-distribucion').innerHTML = labels.map((l, i) => {
+    const pct = totARS > 0 ? (rubros[l] / totARS) * 100 : 0;
+    return `<div style="width:${pct}%; background:${cols[i]};"></div>`;
+  }).join('');
 
-  document.getElementById('leyenda-rubros').innerHTML = labels.map((l, i) => `
-    <div class="flex justify-between">
-      <span><span class="inline-block w-3 h-3 rounded-full mr-2" style="background:${cols[i]}"></span>${l}</span>
-      <strong>${fmt((Object.values(rubros)[i] / totARS) * 100, 1)}%</strong>
-    </div>`).join('');
+  document.getElementById('leyenda-rubros').innerHTML = labels.map((l, i) => {
+    const pct = totARS > 0 ? (rubros[l] / totARS) * 100 : 0;
+    return `
+      <div class="leyenda-item">
+        <span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${cols[i]};margin-right:8px;"></span>${l}</span>
+        <strong>${fmt(pct, 1)}%</strong>
+      </div>`;
+  }).join('');
 }
 
 renderMonitor();
